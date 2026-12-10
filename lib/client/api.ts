@@ -1,10 +1,15 @@
 "use client";
+import { installLocalApi } from "cortex-local-api";
+import { BASE_PATH } from "../runtime";
 import type { AskEvent, BrainPayload, Gap, NeuronDetail, NeuronLite, ReviewCard, Synapse, WeeklyReport, EdgeType, Neuron, Region } from "../types";
+
+// Browser build: serve /api/* inside the page. A no-op in the server build.
+installLocalApi();
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { ...(init?.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}), ...init?.headers } });
   if (res.status === 401 && typeof window !== "undefined") {
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+    window.location.href = `${BASE_PATH}/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
   if (!res.ok) {
     const err = (await res.json().catch(() => ({ error: res.statusText }))) as { error?: string };

@@ -1,5 +1,6 @@
 "use client";
 
+import { asset } from "@/lib/runtime";
 import { useState } from "react";
 
 export default function Login() {
@@ -23,7 +24,7 @@ export default function Login() {
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.svg" alt="" className="mx-auto h-14 w-14" />
+        <img src={asset("/icon.svg")} alt="" className="mx-auto h-14 w-14" />
         <h1 className="mt-4 text-center text-xl font-semibold">Unlock your brain</h1>
         <p className="mt-1 text-center text-sm text-ink-300">Enter your Cortex passphrase.</p>
         <input

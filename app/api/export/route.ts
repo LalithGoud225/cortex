@@ -11,7 +11,7 @@ export const GET = route(async (req) => {
     return json(await dump(), { headers: { "content-disposition": `attachment; filename="cortex-${stamp}.json"` } });
   }
   const zip = await exportZip();
-  return new Response(Buffer.from(zip), {
+  return new Response(zip as BodyInit, {
     headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="cortex-${stamp}.zip"` },
   });
 });

@@ -25,6 +25,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "cortex-local-api": [
+        "./lib/static/local-api.ts"
       ]
     }
   },

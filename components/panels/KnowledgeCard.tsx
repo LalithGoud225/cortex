@@ -1,4 +1,6 @@
 "use client";
+import { useFileUrl } from "@/lib/client/files";
+import { asset } from "@/lib/runtime";
 
 import clsx from "clsx";
 import {
@@ -202,6 +204,19 @@ export function KnowledgeCard(props: {
   );
 }
 
+function AttachmentView({ a }: { a: NeuronDetail["attachments"][number] }) {
+  const url = useFileUrl(a.id);
+  if (!url) return <div className="h-10 animate-pulse rounded-lg bg-white/5" />;
+  return a.mime.startsWith("image/") ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt={a.name} className="max-h-72 rounded-xl border border-white/10" />
+  ) : (
+    <a href={url} target="_blank" rel="noopener" download={a.name} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">
+      <FileText size={14} /> {a.name} <span className="ml-auto text-xs text-ink-400">{Math.round(a.size / 1024)} KB</span>
+    </a>
+  );
+}
+
 function NotesTab({ detail, onWiki }: { detail: NeuronDetail; onWiki: (t: string) => void }) {
   return (
     <div className="space-y-4">
@@ -209,16 +224,9 @@ function NotesTab({ detail, onWiki }: { detail: NeuronDetail; onWiki: (t: string
       {detail.attachments.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400">Attachments</h3>
-          {detail.attachments.map((a) =>
-            a.mime.startsWith("image/") ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={a.id} src={`/api/files/${a.id}`} alt={a.name} className="max-h-72 rounded-xl border border-white/10" />
-            ) : (
-              <a key={a.id} href={`/api/files/${a.id}`} target="_blank" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">
-                <FileText size={14} /> {a.name} <span className="ml-auto text-xs text-ink-400">{Math.round(a.size / 1024)} KB</span>
-              </a>
-            ),
-          )}
+          {detail.attachments.map((a) => (
+            <AttachmentView key={a.id} a={a} />
+          ))}
         </div>
       )}
       {detail.sourceUrl && (
@@ -334,7 +342,7 @@ function ExplainTab({ id }: { id: string }) {
     setText("");
     setLoading(true);
     try {
-      await streamText(`/api/nodes/${id}/explain`, (c) => setText((t) => t + c), abort.current.signal);
+      await streamText(asset(`/api/nodes/${id}/explain`), (c) => setText((t) => t + c), abort.current.signal);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setText(`> ${(e as Error).message}`);
     } finally {

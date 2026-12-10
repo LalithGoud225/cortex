@@ -1,3 +1,4 @@
+import { asset } from "@/lib/runtime";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -72,7 +73,7 @@ export default function Welcome() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <div className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="h-8 w-8" />
+          <img src={asset("/icon.svg")} alt="" className="h-8 w-8" />
           <span className="text-lg font-semibold tracking-tight text-white">Cortex</span>
         </div>
         <div className="flex items-center gap-6 text-sm text-ink-300">

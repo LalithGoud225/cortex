@@ -1,8 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { BRAND } from "@/lib/brand";
+import { asset, IS_STATIC } from "@/lib/runtime";
 
 export default function WaitlistForm() {
+  if (IS_STATIC) {
+    // A static site can't collect sign-ups; point people at the live app and the code instead.
+    return (
+      <div className="flex flex-wrap gap-2">
+        <a href={asset("/")} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-ink-950 hover:bg-ink-100">Open the live app</a>
+        <a href={BRAND.repo} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-white hover:bg-white/5">
+          View on GitHub
+        </a>
+      </div>
+    );
+  }
+  return <Waitlist />;
+}
+
+function Waitlist() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   return state === "done" ? (

@@ -2,8 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import dns from "node:dns/promises";
 import net from "node:net";
+import { fromBase64, toBase64, toUtf8 } from "./bytes";
 import { config } from "./config";
 import { newId } from "./ids";
+import { IS_STATIC } from "./runtime";
 import type { Attachment } from "./types";
 
 /* ───────────────────────── URL capture ───────────────────────── */
@@ -26,7 +28,8 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
     throw new Error("That doesn't look like a valid URL");
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Only http(s) URLs can be captured");
-  if (process.env.CORTEX_ALLOW_PRIVATE_URLS === "true") return url;
+  // In the browser build the fetch runs from the visitor's own browser, so there is no server network to protect.
+  if (IS_STATIC || process.env.CORTEX_ALLOW_PRIVATE_URLS === "true") return url;
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) throw new Error("Private addresses are blocked");
   const addrs = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true })).map((a) => a.address);
@@ -74,8 +77,9 @@ export function htmlToText(html: string): { title: string; description: string; 
   return { title: decodeEntities(ogTitle ?? title), description, text: text.slice(0, 60_000) };
 }
 
-export async function fetchUrl(raw: string): Promise<{ url: string; title: string; description: string; text: string; pdf?: Buffer }> {
+export async function fetchUrl(raw: string): Promise<{ url: string; title: string; description: string; text: string; pdf?: Uint8Array }> {
   const url = await assertPublicUrl(raw);
+  if (IS_STATIC) return fetchUrlInBrowser(url);
   const res = await fetch(url, {
     redirect: "follow",
     signal: AbortSignal.timeout(15_000),
@@ -84,20 +88,39 @@ export async function fetchUrl(raw: string): Promise<{ url: string; title: strin
   if (!res.ok) throw new Error(`Fetching the page failed (${res.status})`);
   await assertPublicUrl(res.url || url.toString()); // re-check after redirects
   const type = res.headers.get("content-type") ?? "";
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.length > 25 * 1024 * 1024) throw new Error("That page is too large to capture (25 MB max)");
   if (type.includes("pdf")) {
     const text = await pdfToText(buf);
     return { url: url.toString(), title: decodeURIComponent(url.pathname.split("/").pop() ?? "Document"), description: "", text, pdf: buf };
   }
-  const body = buf.toString("utf8");
+  const body = toUtf8(buf);
   if (type.includes("html") || /<html|<body/i.test(body.slice(0, 2000))) return { url: url.toString(), ...htmlToText(body) };
   return { url: url.toString(), title: url.pathname.split("/").pop() || url.hostname, description: "", text: body.slice(0, 60_000) };
 }
 
+/**
+ * Browsers may only read pages that allow cross-origin requests (most don't). When the
+ * page can't be read, the link is still captured with whatever the user wrote about it.
+ */
+async function fetchUrlInBrowser(url: URL): Promise<{ url: string; title: string; description: string; text: string; pdf?: Uint8Array }> {
+  const fallback = { url: url.toString(), title: url.hostname.replace(/^www\./, "") + decodeURIComponent(url.pathname.replace(/\/$/, "")), description: "", text: "" };
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return fallback;
+    const type = res.headers.get("content-type") ?? "";
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (type.includes("pdf")) return { ...fallback, text: await pdfToText(buf).catch(() => ""), pdf: buf };
+    const body = toUtf8(buf);
+    return type.includes("html") || /<html|<body/i.test(body.slice(0, 2000)) ? { url: url.toString(), ...htmlToText(body) } : { ...fallback, text: body.slice(0, 60_000) };
+  } catch {
+    return fallback;
+  }
+}
+
 /* ───────────────────────── PDFs ───────────────────────── */
 
-export async function pdfToText(buf: Buffer | Uint8Array): Promise<string> {
+export async function pdfToText(buf: Uint8Array): Promise<string> {
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(buf));
   const { text } = await extractText(pdf, { mergePages: true });
@@ -108,16 +131,27 @@ export async function pdfToText(buf: Buffer | Uint8Array): Promise<string> {
 
 const filesDir = () => path.join(config.dataDir, "files");
 
-export async function storeFile(data: Buffer, name: string, mime: string): Promise<Attachment> {
+export async function storeFile(data: Uint8Array, name: string, mime: string): Promise<Attachment> {
   const id = newId();
+  if (IS_STATIC) {
+    // browser build: keep the bytes in the brain's own database (IndexedDB-backed)
+    const { setSetting } = await import("./repo");
+    await setSetting(`file:${id}`, { name, mime, data: toBase64(data) });
+    return { id, name: name.slice(0, 200), mime, size: data.length };
+  }
   await fs.mkdir(filesDir(), { recursive: true });
   await fs.writeFile(path.join(filesDir(), id), data);
   await fs.writeFile(path.join(filesDir(), `${id}.json`), JSON.stringify({ name, mime }));
   return { id, name: name.slice(0, 200), mime, size: data.length };
 }
 
-export async function readFile(id: string): Promise<{ data: Buffer; name: string; mime: string } | null> {
+export async function readFile(id: string): Promise<{ data: Uint8Array; name: string; mime: string } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (IS_STATIC) {
+    const { getSetting } = await import("./repo");
+    const f = await getSetting<{ name: string; mime: string; data: string } | null>(`file:${id}`, null);
+    return f ? { name: f.name, mime: f.mime, data: fromBase64(f.data) } : null;
+  }
   try {
     const data = await fs.readFile(path.join(filesDir(), id));
     const meta = JSON.parse(await fs.readFile(path.join(filesDir(), `${id}.json`), "utf8")) as { name: string; mime: string };

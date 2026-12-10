@@ -2,6 +2,7 @@ import { config } from "./config";
 import { describeAiError, enrichWithClaude } from "./ai/claude";
 import { heuristicEnrich, pickRegion } from "./ai/heuristic";
 import { embedOne, neuronEmbeddingText } from "./embeddings";
+import { toBase64, toUtf8 } from "./bytes";
 import { fetchUrl, pdfToText, readFile } from "./ingest";
 import * as repo from "./repo";
 import { deriveTitle, truncate } from "./text";
@@ -25,7 +26,7 @@ export interface CaptureInput {
   tags?: string[];
   kind?: NodeKind;
   confidence?: number;
-  file?: { data: Buffer; name: string; mime: string };
+  file?: { data: Uint8Array; name: string; mime: string };
   sourceType?: SourceType;
   /** Skip the queue and wait for enrichment to finish (used by MCP and tests). */
   wait?: boolean;
@@ -149,19 +150,19 @@ export async function enrich(id: string): Promise<void> {
       const page = await fetchUrl(raw.url);
       text = [page.description, page.text].filter(Boolean).join("\n\n");
       fetchedTitle ??= page.title || null;
-      if (page.pdf && config.aiEnabled && page.pdf.length < 20 * 1024 * 1024) pdf = { base64: page.pdf.toString("base64") };
+      if (page.pdf && config.aiEnabled && page.pdf.length < 20 * 1024 * 1024) pdf = { base64: toBase64(page.pdf) };
     }
     if (raw.attachmentId) {
       const file = await readFile(raw.attachmentId);
       if (file?.mime === "application/pdf") {
         text = await pdfToText(file.data).catch(() => "");
-        if (config.aiEnabled && file.data.length < 20 * 1024 * 1024) pdf = { base64: file.data.toString("base64") };
+        if (config.aiEnabled && file.data.length < 20 * 1024 * 1024) pdf = { base64: toBase64(file.data) };
         fetchedTitle ??= file.name.replace(/\.pdf$/i, "");
       } else if (file?.mime.startsWith("image/")) {
-        if (config.aiEnabled && file.data.length < 5 * 1024 * 1024) image = { base64: file.data.toString("base64"), mime: file.mime };
+        if (config.aiEnabled && file.data.length < 5 * 1024 * 1024) image = { base64: toBase64(file.data), mime: file.mime };
         fetchedTitle ??= raw.hint ? null : file.name;
       } else if (file) {
-        text = file.data.toString("utf8").slice(0, 60_000);
+        text = toUtf8(file.data).slice(0, 60_000);
       }
       if (raw.hint) text = text ? `${raw.hint}\n\n${text}` : raw.hint;
     } else if (raw.url && raw.hint) {

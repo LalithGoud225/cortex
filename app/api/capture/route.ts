@@ -16,10 +16,10 @@ export const POST = route(async (req) => {
   if (type.includes("multipart/form-data")) {
     const form = await req.formData();
     const file = form.get("file");
-    let filePayload: { data: Buffer; name: string; mime: string } | undefined;
+    let filePayload: { data: Uint8Array; name: string; mime: string } | undefined;
     if (file && typeof file !== "string") {
       if (file.size > MAX_FILE) return json({ error: "File too large (25 MB max)" }, { status: 413 });
-      filePayload = { data: Buffer.from(await file.arrayBuffer()), name: file.name || "upload", mime: file.type || "application/octet-stream" };
+      filePayload = { data: new Uint8Array(await file.arrayBuffer()), name: file.name || "upload", mime: file.type || "application/octet-stream" };
     }
     const tags = String(form.get("tags") ?? "")
       .split(",")

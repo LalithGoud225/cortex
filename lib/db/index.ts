@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config";
+import { IS_STATIC } from "../runtime";
 import { MIGRATIONS } from "./schema";
 
 /**
@@ -19,8 +20,13 @@ export interface Db {
 async function createPglite(dataDir: string | null): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { vector } = await import("@electric-sql/pglite-pgvector");
-  if (dataDir) fs.mkdirSync(dataDir, { recursive: true });
-  const pg = await PGlite.create({ dataDir: dataDir ?? undefined, extensions: { vector } });
+  if (dataDir && !dataDir.startsWith("idb://")) fs.mkdirSync(dataDir, { recursive: true });
+  const pg = await PGlite.create({
+    dataDir: dataDir ?? undefined,
+    extensions: { vector },
+    // IndexedDB: flush to storage after each query asynchronously instead of blocking on it (much faster seeding)
+    relaxedDurability: dataDir?.startsWith("idb://") ?? false,
+  });
   const wrap = (q: { query: typeof pg.query; exec: typeof pg.exec }) => ({
     async query<T>(sql: string, params: unknown[] = []) {
       return (await q.query<T>(sql, params)).rows;
@@ -99,9 +105,11 @@ const holder: Holder = (g.__cortexDb ??= { onReady: [] });
 export function getDb(): Promise<Db> {
   if (!holder.db) {
     holder.db = (async () => {
-      const db = config.databaseUrl
-        ? await createPostgres(config.databaseUrl)
-        : await createPglite(path.join(config.dataDir, "pg"));
+      const db = IS_STATIC
+        ? await createPglite("idb://cortex-brain") // browser build: saved in this browser's IndexedDB
+        : config.databaseUrl
+          ? await createPostgres(config.databaseUrl)
+          : await createPglite(path.join(config.dataDir, "pg"));
       await migrate(db);
       return db;
     })();

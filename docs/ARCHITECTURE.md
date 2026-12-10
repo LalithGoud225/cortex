@@ -22,6 +22,21 @@ that talks to that API.
         PGlite (embedded, WASM) or Postgres + pgvector
 ```
 
+## Browser edition
+
+`npm run build:static` produces a static site from the same code:
+
+- `next.config.ts` switches to `output: "export"` with a base path, and only `.tsx` pages are built
+  (route handlers, the manifest route and the auth proxy are server-only).
+- `lib/static/local-api.ts` patches `fetch` in the page so `/api/*` requests are answered by the very same route
+  handlers, imported into the browser bundle. The server build aliases that module to a no-op, so no server code
+  reaches its client bundles.
+- The database is PGlite with pgvector in WASM, stored in IndexedDB (`idb://cortex-brain`). Writes are flushed
+  asynchronously (`relaxedDurability`), which makes first-visit seeding about 10× faster.
+- Node-only modules (`fs`, `dns`, `net`, `pg`) are aliased to stubs in the browser; the few functions that need
+  them have a browser path (attachments are kept in the database, URL capture degrades gracefully when a site
+  blocks cross-origin reads).
+
 ## Data model
 
 | Table | |

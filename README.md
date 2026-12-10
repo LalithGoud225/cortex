@@ -8,6 +8,8 @@ Capture what you learn. Cortex files it into the right region, links it to what 
 and shows your knowledge as a glowing brain: bright where you've mastered something, pulsing where you're
 learning, dimming where you're forgetting.
 
+**[Open the live app →](https://lalithgoud225.github.io/cortex/)** · no sign-up, runs entirely in your browser
+
 ![Cortex: overview of the 3D brain](docs/screenshots/overview.png)
 
 </div>
@@ -35,6 +37,20 @@ Everything works with **no API key**: enrichment, answers, explanations, quizzes
 built-in offline engine (keyword and graph heuristics, local hashing embeddings). Add an Anthropic API key
 and Claude takes over: better titles and summaries, smarter region and link choices, synthesized answers
 with citations, tutor-style explanations and better quiz questions.
+
+---
+
+## Two editions
+
+| | **Browser edition** ([live](https://lalithgoud225.github.io/cortex/)) | **Full app** (self-hosted) |
+|---|---|---|
+| Runs | Entirely in your browser tab: the same API code and Postgres (PGlite + pgvector, WASM) | Node.js server |
+| Your data | Saved in that browser (IndexedDB); export/import to move it | Postgres or embedded database on your server |
+| Claude | Offline engine only | Claude when `ANTHROPIC_API_KEY` is set |
+| Sync across devices, MCP | No | Yes |
+| Hosting | GitHub Pages (free, static) | Docker, any Node host |
+
+Every other feature (3D brain, capture, cards, ask, reviews, gaps, weekly report, export) works in both.
 
 ---
 
@@ -118,6 +134,17 @@ Set `DATABASE_URL` to a Postgres with the `vector` extension for anything shared
 
 > **Exposing Cortex to the internet?** Set `CORTEX_ACCESS_TOKEN`. The web app then asks for the passphrase,
 > and the API requires `Authorization: Bearer <token>`.
+
+### Browser edition on GitHub Pages
+
+```bash
+npm run deploy:pages
+```
+
+This builds the static site (`out/`) and publishes it to the `gh-pages` branch, like a React portfolio. The
+included GitHub Action does the same on every push to `main`. In the repository's **Settings → Pages**, the source
+must be *Deploy from a branch → `gh-pages` / root*. The site is served under `/<repo-name>/`; set
+`CORTEX_BASE_PATH` when building for a different path.
 
 ### Install on your phone
 

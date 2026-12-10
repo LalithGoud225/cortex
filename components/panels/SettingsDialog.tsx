@@ -1,4 +1,7 @@
 "use client";
+import { download } from "@/lib/client/files";
+import { BRAND } from "@/lib/brand";
+import { BASE_PATH, IS_STATIC } from "@/lib/runtime";
 
 import { Check, Copy, Download, LogOut, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -43,7 +46,7 @@ export function SettingsDialog(props: {
     null,
     2,
   );
-  const bookmarklet = `javascript:(()=>{const s=getSelection().toString();open('${origin}/?capture=1&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+'&text='+encodeURIComponent(s),'_blank')})()`;
+  const bookmarklet = `javascript:(()=>{const s=getSelection().toString();open('${origin}${BASE_PATH}/?capture=1&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+'&text='+encodeURIComponent(s),'_blank')})()`;
 
   const section = "rounded-2xl border border-white/5 bg-white/[0.02] p-4";
   const h = "mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400";
@@ -59,11 +62,17 @@ export function SettingsDialog(props: {
             <dt className="text-ink-400">Embeddings</dt>
             <dd>{health?.embeddings ?? "…"}</dd>
             <dt className="text-ink-400">Database</dt>
-            <dd>{health ? (health.db === "pglite" ? "Embedded Postgres + pgvector" : "PostgreSQL + pgvector") : "…"}</dd>
+            <dd>{health ? (IS_STATIC ? "In this browser (Postgres + pgvector, WASM)" : health.db === "pglite" ? "Embedded Postgres + pgvector" : "PostgreSQL + pgvector") : "…"}</dd>
             <dt className="text-ink-400">Queue</dt>
             <dd>{health?.queue ?? 0} enriching</dd>
           </dl>
-          {health?.ai === "offline" && (
+          {IS_STATIC ? (
+            <p className="mt-3 text-xs leading-relaxed text-ink-300">
+              This is the browser edition: everything runs in this tab and your brain is saved in this browser only (export it below
+              to back it up or move it). For Claude-powered answers and sync across devices, run the full app from{" "}
+              <a href={BRAND.repo} target="_blank" rel="noopener noreferrer" className="text-synapse hover:underline">GitHub</a>.
+            </p>
+          ) : health?.ai === "offline" && (
             <p className="mt-3 text-xs leading-relaxed text-ink-300">
               Set <code className="text-ink-100">ANTHROPIC_API_KEY</code> in <code className="text-ink-100">.env.local</code> and restart to turn on Claude for
               enrichment, answers, explanations, quizzes and gap detection. Everything works offline meanwhile.
@@ -75,12 +84,12 @@ export function SettingsDialog(props: {
           <h3 className={h}>Your data</h3>
           <p className="mb-3 text-xs text-ink-300">Export is an Obsidian-ready vault (Markdown + [[wikilinks]]) plus a lossless cortex.json.</p>
           <div className="flex flex-wrap gap-2">
-            <a href="/api/export" className="inline-flex h-8 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs hover:bg-white/10">
+            <Button size="sm" variant="soft" onClick={() => download("/api/export", "cortex-vault.zip").catch((e) => props.toast(String(e.message ?? e)))}>
               <Download size={13} /> Export vault (.zip)
-            </a>
-            <a href="/api/export?format=json" className="inline-flex h-8 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs hover:bg-white/10">
+            </Button>
+            <Button size="sm" variant="soft" onClick={() => download("/api/export?format=json", "cortex.json").catch((e) => props.toast(String(e.message ?? e)))}>
               <Download size={13} /> JSON
-            </a>
+            </Button>
             <Button size="sm" variant="soft" onClick={() => fileRef.current?.click()} disabled={busy === "import"}>
               {busy === "import" ? <Spinner /> : <Upload size={13} />} Import
             </Button>
@@ -150,9 +159,11 @@ export function SettingsDialog(props: {
             ⚡ Send to Cortex
           </a>
           <p className="mt-3 text-xs text-ink-400">On mobile, install Cortex (Add to Home Screen) and use the system Share sheet.</p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={async () => { await api.logout(); window.location.href = "/login"; }}>
-            <LogOut size={13} /> Sign out
-          </Button>
+          {!IS_STATIC && (
+            <Button size="sm" variant="ghost" className="mt-3" onClick={async () => { await api.logout(); window.location.href = "/login"; }}>
+              <LogOut size={13} /> Sign out
+            </Button>
+          )}
         </section>
       </div>
     </Modal>

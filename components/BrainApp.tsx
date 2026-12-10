@@ -1,5 +1,6 @@
 "use client";
 
+import { asset } from "@/lib/runtime";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -114,7 +115,7 @@ export default function BrainApp() {
     if (sp.get("capture") || sp.get("url") || sp.get("text")) {
       setPrefill({ url: sp.get("url") ?? undefined, text: sp.get("text") ?? undefined, title: sp.get("title") ?? undefined });
       setPanel("capture");
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", asset("/"));
     }
     const sync = () =>
       flushOutbox().then((n) => {
@@ -288,9 +289,9 @@ export default function BrainApp() {
       {/* top-left: brand + stats */}
       <header className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex items-start justify-between gap-3">
         <div className="pointer-events-auto glass flex items-center gap-4 rounded-2xl px-4 py-2.5">
-          <a href="/welcome" className="flex items-center gap-2">
+          <a href={asset("/welcome/")} className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" className="h-7 w-7" />
+            <img src={asset("/icon.svg")} alt="" className="h-7 w-7" />
             <span className="text-[15px] font-semibold tracking-tight text-white">Cortex</span>
           </a>
           <div className="hidden items-center gap-4 text-xs text-ink-300 md:flex" data-testid="stats">
