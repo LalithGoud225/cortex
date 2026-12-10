@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,35354,a=>{"use strict";a.s(["vector",0,{name:"vector",setup:async(b,c)=>({emscriptenOpts:c,bundlePath:new a.U(a.r(10728))})}])},10728,a=>{a.q("/cortex/_next/static/media/vector.tar.3g730s9tdicj5.gz")}]);

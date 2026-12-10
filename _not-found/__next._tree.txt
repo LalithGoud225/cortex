@@ -1,0 +1,4 @@
+:HL["/cortex/_next/static/chunks/3hjodb5g_0lhr.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"JN4jCru1FCwe3mnEF5IvJ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
